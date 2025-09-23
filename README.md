@@ -106,6 +106,11 @@ npm run preview
 ├── tailwind.config.js      # TailwindCSS 配置
 ├── capacitor.config.ts     # Capacitor 配置（移动端）
 ```
+## 预览图
+<img width="436" height="591" alt="image" src="https://github.com/user-attachments/assets/287e766f-875f-40ae-8fba-4034d4a53083" />
+<img width="436" height="591" alt="image" src="https://github.com/user-attachments/assets/9e2fd458-2f9a-4245-a002-c9c7efaa0e94" />
+<img width="436" height="591" alt="image" src="https://github.com/user-attachments/assets/d12fe9f6-72b3-4bd2-aa94-a74ddbb7cb69" />
+<img width="436" height="591" alt="image" src="https://github.com/user-attachments/assets/983b9003-289b-4a59-a22d-9d7263e2a4f8" />
 
 
 ## 数据存储与导入导出
