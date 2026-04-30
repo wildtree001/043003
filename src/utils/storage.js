@@ -1,7 +1,8 @@
 import { openDB } from 'idb'
+import { extractColorFeatures } from './colorSimilarity.js'
 
 const DB_NAME = 'WardrobeDB'
-const DB_VERSION = 1
+const DB_VERSION = 2
 
 // 数据库表名
 const STORES = {
@@ -13,7 +14,7 @@ const STORES = {
 // 初始化数据库
 export async function initDB() {
   const db = await openDB(DB_NAME, DB_VERSION, {
-    upgrade(db) {
+    upgrade(db, oldVersion, newVersion, transaction) {
       // 衣物表
       if (!db.objectStoreNames.contains(STORES.CLOTHES)) {
         const clothesStore = db.createObjectStore(STORES.CLOTHES, { keyPath: 'id', autoIncrement: true })
@@ -22,9 +23,25 @@ export async function initDB() {
       }
       
       // 穿搭表
+      let outfitsStore
       if (!db.objectStoreNames.contains(STORES.OUTFITS)) {
-        const outfitsStore = db.createObjectStore(STORES.OUTFITS, { keyPath: 'id', autoIncrement: true })
+        outfitsStore = db.createObjectStore(STORES.OUTFITS, { keyPath: 'id', autoIncrement: true })
         outfitsStore.createIndex('name', 'name', { unique: false })
+        outfitsStore.createIndex('order', 'order', { unique: false })
+        outfitsStore.createIndex('category', 'category', { unique: false })
+      } else if (oldVersion < 2) {
+        // 版本升级：添加新索引
+        outfitsStore = transaction.objectStore(STORES.OUTFITS)
+        try {
+          outfitsStore.createIndex('order', 'order', { unique: false })
+        } catch (e) {
+          // 索引可能已存在，忽略错误
+        }
+        try {
+          outfitsStore.createIndex('category', 'category', { unique: false })
+        } catch (e) {
+          // 索引可能已存在，忽略错误
+        }
       }
       
       // 购物清单表

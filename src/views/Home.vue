@@ -69,7 +69,30 @@
             </div>
             <div>
               <h2 class="text-lg font-semibold text-gray-800">穿搭管理</h2>
-              <p class="text-gray-600 text-sm">创建和保存你的穿搭方案</p>
+              <p class="text-gray-600 text-sm">瀑布流展示，支持拖拽排序和分类归档</p>
+            </div>
+            <div class="ml-auto">
+              <svg class="w-5 h-5 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5l7 7-7 7" />
+              </svg>
+            </div>
+          </div>
+        </router-link>
+
+        <!-- 衣物相似度匹配 -->
+        <router-link 
+          to="/similarity" 
+          class="block bg-white rounded-xl shadow-md hover:shadow-lg transition-shadow duration-200 p-6"
+        >
+          <div class="flex items-center space-x-4">
+            <div class="w-12 h-12 bg-orange-100 rounded-lg flex items-center justify-center">
+              <svg class="w-6 h-6 text-orange-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M7 21a4 4 0 01-4-4V5a2 2 0 012-2h4a2 2 0 012 2v12a4 4 0 01-4 4zm0 0h12a2 2 0 002-2v-4a2 2 0 00-2-2h-2.343M11 7.343l1.657-1.657a2 2 0 012.828 0l2.829 2.829a2 2 0 010 2.828l-8.486 8.485M7 17h.01" />
+              </svg>
+            </div>
+            <div>
+              <h2 class="text-lg font-semibold text-gray-800">衣物相似度匹配</h2>
+              <p class="text-gray-600 text-sm">上传图片，颜色智能分析，查找相似衣物</p>
             </div>
             <div class="ml-auto">
               <svg class="w-5 h-5 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">

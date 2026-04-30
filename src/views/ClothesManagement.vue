@@ -295,12 +295,14 @@
 <script setup>
 import { ref, onMounted, computed } from 'vue'
 import { clothesService } from '../utils/storage.js'
+import { extractColorFeatures } from '../utils/colorSimilarity.js'
 
 // 响应式数据
 const clothes = ref([])
 const showAddForm = ref(false)
 const isEditing = ref(false)
 const editingId = ref(null)
+const isProcessingImage = ref(false)
 const seasons = ['春季', '夏季', '秋季', '冬季']
 // 类别筛选
 const categories = ['全部', '衣服', '裤子', '鞋子', '配饰']
@@ -317,6 +319,7 @@ const newClothes = ref({
   quantity: 1,
   image: null,
   imagePreview: null,
+  colorFeatures: null,
   createdAt: new Date()
 })
 
@@ -349,30 +352,95 @@ const loadClothes = async () => {
   }
 }
 
-// 处理图片上传
-const handleImageUpload = (event) => {
+// 处理图片上传 - 自动提取颜色特征
+const handleImageUpload = async (event) => {
   const file = event.target.files[0]
   if (file) {
-    const reader = new FileReader()
-    reader.onload = (e) => {
-      newClothes.value.image = e.target.result
-      newClothes.value.imagePreview = e.target.result
+    isProcessingImage.value = true
+    try {
+      const reader = new FileReader()
+      reader.onload = async (e) => {
+        const imageData = e.target.result
+        newClothes.value.image = imageData
+        newClothes.value.imagePreview = imageData
+
+        // 自动提取颜色特征
+        try {
+          const colorFeatures = await extractColorFeatures(imageData)
+          newClothes.value.colorFeatures = colorFeatures
+          
+          // 自动设置颜色名称（基于主色）
+          if (colorFeatures && colorFeatures.dominantColors.length > 0) {
+            const mainColor = colorFeatures.dominantColors[0]
+            if (!newClothes.value.color) {
+              newClothes.value.color = getColorName(mainColor)
+            }
+          }
+        } catch (colorError) {
+          console.warn('颜色特征提取失败:', colorError)
+        }
+        
+        isProcessingImage.value = false
+      }
+      reader.readAsDataURL(file)
+    } catch (error) {
+      console.error('图片处理失败:', error)
+      isProcessingImage.value = false
     }
-    reader.readAsDataURL(file)
   }
+}
+
+// 根据RGB值获取颜色名称
+const getColorName = (color) => {
+  const { r, g, b } = color
+  const max = Math.max(r, g, b)
+  const min = Math.min(r, g, b)
+  const hue = getHue(r, g, b, max, min)
+  const saturation = max === 0 ? 0 : (max - min) / max
+  const lightness = max / 255
+
+  if (saturation < 0.15) {
+    if (lightness > 0.9) return '白色'
+    if (lightness < 0.2) return '黑色'
+    return '灰色'
+  }
+
+  if (hue < 15 || hue >= 345) return '红色'
+  if (hue < 45) return '橙色'
+  if (hue < 75) return '黄色'
+  if (hue < 150) return '绿色'
+  if (hue < 210) return '青色'
+  if (hue < 270) return '蓝色'
+  if (hue < 315) return '紫色'
+  return '粉色'
+}
+
+const getHue = (r, g, b, max, min) => {
+  if (max === min) return 0
+  let h
+  const delta = max - min
+  
+  if (max === r) {
+    h = ((g - b) / delta + (g < b ? 6 : 0)) * 60
+  } else if (max === g) {
+    h = ((b - r) / delta + 2) * 60
+  } else {
+    h = ((r - g) / delta + 4) * 60
+  }
+  return h
 }
 
 // 添加衣物
 const addClothes = async () => {
   try {
-    // 创建一个只包含可序列化数据的对象
     const clothesData = {
       name: newClothes.value.name,
       category: newClothes.value.category,
       color: newClothes.value.color,
       seasons: newClothes.value.seasons,
       quantity: newClothes.value.quantity,
-      image: newClothes.value.image, // 这是 base64 字符串，可以存储
+      image: newClothes.value.image,
+      colorFeatures: newClothes.value.colorFeatures,
       createdAt: newClothes.value.createdAt
     }
     await clothesService.add(clothesData)
@@ -396,6 +464,7 @@ const editClothes = (item) => {
     quantity: item.quantity ?? 1,
     image: item.image,
     imagePreview: item.image,
+    colorFeatures: item.colorFeatures,
     createdAt: item.createdAt
   }
   showAddForm.value = true
@@ -404,14 +473,12 @@ const editClothes = (item) => {
 // 更新衣物
 const updateClothes = async () => {
   try {
-    // 先获取现有数据，然后更新字段
     const existingItem = await clothesService.getById(editingId.value)
     if (!existingItem) {
       alert('找不到要更新的衣物')
       return
     }
     
-    // 更新现有对象的字段
     const updatedItem = {
       ...existingItem,
       name: newClothes.value.name,
@@ -419,7 +486,8 @@ const updateClothes = async () => {
       color: newClothes.value.color,
       seasons: newClothes.value.seasons,
       quantity: newClothes.value.quantity,
-      image: newClothes.value.image
+      image: newClothes.value.image,
+      colorFeatures: newClothes.value.colorFeatures
     }
     
     await clothesService.update(updatedItem)
@@ -449,6 +517,7 @@ const cancelAdd = () => {
   showAddForm.value = false
   isEditing.value = false
   editingId.value = null
+  isProcessingImage.value = false
   newClothes.value = {
     name: '',
     category: '',
@@ -457,6 +526,7 @@ const cancelAdd = () => {
     quantity: 1,
     image: null,
     imagePreview: null,
+    colorFeatures: null,
     createdAt: new Date()
   }
 }
