@@ -395,7 +395,7 @@
 </template>
 
 <script setup>
-import { ref, onMounted, computed, watch } from 'vue'
+import { ref, onMounted, computed } from 'vue'
 import { shoppingService, clothesService } from '../utils/storage.js'
 
 const seasons = ['春季', '夏季', '秋季', '冬季']
@@ -578,11 +578,11 @@ const addItem = async () => {
     const itemData = {
       name: newItem.value.name,
       category: newItem.value.category,
-      color: newItem.value.color,
-      seasons: newItem.value.seasons,
-      note: newItem.value.note,
-      image: newItem.value.image,
-      createdAt: newItem.value.createdAt
+      color: newItem.value.color || '',
+      seasons: newItem.value.seasons || [],
+      note: newItem.value.note || '',
+      image: newItem.value.image || null,
+      createdAt: new Date()
     }
     await shoppingService.add(itemData)
     await loadData()
@@ -656,6 +656,11 @@ const cancelAdd = () => {
   showAddForm.value = false
   isEditing.value = false
   editingId.value = null
+  resetNewItem()
+}
+
+// 重置新物品表单
+const resetNewItem = () => {
   newItem.value = {
     name: '',
     category: '',
