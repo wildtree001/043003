@@ -24,9 +24,9 @@
     <!-- 添加物品表单 -->
     <div v-if="showAddForm" class="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center p-4 z-50">
       <div class="bg-white rounded-xl p-6 w-full max-w-md max-h-[90vh] overflow-y-auto">
-        <h2 class="text-xl font-semibold mb-4">{{ isEditing ? '编辑心愿物品' : '添加心愿物品' }}</h2>
+        <h2 class="text-xl font-semibold mb-4">添加心愿物品</h2>
         
-        <form @submit.prevent="isEditing ? updateItem() : addItem" class="space-y-4">
+        <form @submit.prevent="addItem" class="space-y-4">
           <div>
             <label class="block text-sm font-medium text-gray-700 mb-1">物品名称</label>
             <input 
@@ -55,17 +55,17 @@
           </div>
 
           <div>
-            <label class="block text-sm font-medium text-gray-700 mb-1">颜色</label>
+            <label class="block text-sm font-medium text-gray-700 mb-1">颜色（可选）</label>
             <input 
               v-model="newItem.color"
               type="text" 
               class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
-              placeholder="请输入颜色（可选）"
+              placeholder="请输入颜色"
             >
           </div>
 
           <div>
-            <label class="block text-sm font-medium text-gray-700 mb-2">季节</label>
+            <label class="block text-sm font-medium text-gray-700 mb-2">季节（可选）</label>
             <div class="grid grid-cols-2 gap-2">
               <label v-for="season in seasons" :key="season" class="flex items-center space-x-2 cursor-pointer">
                 <input 
@@ -80,15 +80,15 @@
           </div>
 
           <div>
-            <label class="block text-sm font-medium text-gray-700 mb-1">参考图片</label>
+            <label class="block text-sm font-medium text-gray-700 mb-1">参考图片（可选）</label>
             <input 
               @change="handleImageUpload"
               type="file" 
               accept="image/*"
               class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
             >
-            <div v-if="newItem.imagePreview" class="mt-2">
-              <img :src="newItem.imagePreview" alt="预览" class="w-20 h-20 object-cover rounded-lg">
+            <div v-if="imagePreview" class="mt-2">
+              <img :src="imagePreview" alt="预览" class="w-20 h-20 object-cover rounded-lg">
             </div>
           </div>
 
@@ -114,7 +114,7 @@
               type="submit"
               class="flex-1 px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700"
             >
-              {{ isEditing ? '更新' : '保存' }}
+              保存
             </button>
           </div>
         </form>
@@ -198,8 +198,8 @@
               accept="image/*"
               class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
             >
-            <div v-if="purchaseForm.imagePreview" class="mt-2">
-              <img :src="purchaseForm.imagePreview" alt="预览" class="w-20 h-20 object-cover rounded-lg">
+            <div v-if="purchaseImagePreview" class="mt-2">
+              <img :src="purchaseImagePreview" alt="预览" class="w-20 h-20 object-cover rounded-lg">
             </div>
           </div>
 
@@ -336,15 +336,6 @@
             </div>
             <div class="flex items-center space-x-1 ml-3">
               <button 
-                @click="editItem(item)"
-                class="text-blue-500 hover:text-blue-700 p-2"
-                title="编辑"
-              >
-                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                  <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z" />
-                </svg>
-              </button>
-              <button 
                 @click="purchaseItem(item)"
                 class="text-green-500 hover:text-green-700 p-2"
                 title="购买成功，添加到衣柜"
@@ -404,33 +395,32 @@ const seasons = ['春季', '夏季', '秋季', '冬季']
 const shoppingList = ref([])
 const clothes = ref([])
 const showAddForm = ref(false)
-const isEditing = ref(false)
-const editingId = ref(null)
 const showPurchaseForm = ref(false)
 const purchasingItem = ref(null)
 const showMatchResult = ref(false)
 const matchedClothes = ref([])
 
+// 添加表单数据
 const newItem = ref({
   name: '',
   category: '',
   color: '',
   seasons: [],
-  note: '',
-  image: null,
-  imagePreview: null,
-  createdAt: new Date()
+  note: ''
 })
+const imagePreview = ref(null)
+const imageData = ref(null)
 
+// 购买表单数据
 const purchaseForm = ref({
   name: '',
   category: '',
   quantity: 1,
   color: '',
-  seasons: [],
-  image: null,
-  imagePreview: null
+  seasons: []
 })
+const purchaseImagePreview = ref(null)
+const purchaseImageData = ref(null)
 
 // 计算属性：类别统计
 const categoryStats = computed(() => {
@@ -446,8 +436,9 @@ const similarCount = computed(() => {
   return shoppingList.value.filter(item => item.hasSimilar).length
 })
 
-// 字符串相似度计算（Levenshtein距离算法）
+// 字符串相似度计算
 const calculateStringSimilarity = (str1, str2) => {
+  if (!str1 || !str2) return 0
   const s1 = str1.toLowerCase()
   const s2 = str2.toLowerCase()
   
@@ -552,8 +543,8 @@ const handleImageUpload = (event) => {
   if (file) {
     const reader = new FileReader()
     reader.onload = (e) => {
-      newItem.value.image = e.target.result
-      newItem.value.imagePreview = e.target.result
+      imageData.value = e.target.result
+      imagePreview.value = e.target.result
     }
     reader.readAsDataURL(file)
   }
@@ -565,8 +556,8 @@ const handlePurchaseImageUpload = (event) => {
   if (file) {
     const reader = new FileReader()
     reader.onload = (e) => {
-      purchaseForm.value.image = e.target.result
-      purchaseForm.value.imagePreview = e.target.result
+      purchaseImageData.value = e.target.result
+      purchaseImagePreview.value = e.target.result
     }
     reader.readAsDataURL(file)
   }
@@ -575,66 +566,27 @@ const handlePurchaseImageUpload = (event) => {
 // 添加物品
 const addItem = async () => {
   try {
+    if (!newItem.value.name || !newItem.value.category) {
+      alert('请填写物品名称和选择类别')
+      return
+    }
+    
     const itemData = {
       name: newItem.value.name,
       category: newItem.value.category,
       color: newItem.value.color || '',
       seasons: newItem.value.seasons || [],
       note: newItem.value.note || '',
-      image: newItem.value.image || null,
+      image: imageData.value || null,
       createdAt: new Date()
     }
+    
     await shoppingService.add(itemData)
     await loadData()
     cancelAdd()
   } catch (error) {
     console.error('添加物品失败:', error)
     alert('添加失败，请重试')
-  }
-}
-
-// 编辑物品
-const editItem = (item) => {
-  isEditing.value = true
-  editingId.value = item.id
-  newItem.value = {
-    name: item.name,
-    category: item.category,
-    color: item.color || '',
-    seasons: item.seasons || [],
-    note: item.note || '',
-    image: item.image,
-    imagePreview: item.image,
-    createdAt: item.createdAt
-  }
-  showAddForm.value = true
-}
-
-// 更新物品
-const updateItem = async () => {
-  try {
-    const existingItem = await shoppingService.getById(editingId.value)
-    if (!existingItem) {
-      alert('找不到要更新的物品')
-      return
-    }
-    
-    const updatedItem = {
-      ...existingItem,
-      name: newItem.value.name,
-      category: newItem.value.category,
-      color: newItem.value.color,
-      seasons: newItem.value.seasons,
-      note: newItem.value.note,
-      image: newItem.value.image
-    }
-    
-    await shoppingService.update(updatedItem)
-    await loadData()
-    cancelAdd()
-  } catch (error) {
-    console.error('更新物品失败:', error)
-    alert('更新失败，请重试')
   }
 }
 
@@ -651,26 +603,18 @@ const deleteItem = async (id) => {
   }
 }
 
-// 取消添加/编辑
+// 取消添加
 const cancelAdd = () => {
   showAddForm.value = false
-  isEditing.value = false
-  editingId.value = null
-  resetNewItem()
-}
-
-// 重置新物品表单
-const resetNewItem = () => {
   newItem.value = {
     name: '',
     category: '',
     color: '',
     seasons: [],
-    note: '',
-    image: null,
-    imagePreview: null,
-    createdAt: new Date()
+    note: ''
   }
+  imagePreview.value = null
+  imageData.value = null
 }
 
 // 购买物品
@@ -694,10 +638,10 @@ const showPurchaseFormDirectly = () => {
     category: purchasingItem.value.category === '其他' ? '' : purchasingItem.value.category,
     quantity: 1,
     color: purchasingItem.value.color || '',
-    seasons: purchasingItem.value.seasons || [],
-    image: purchasingItem.value.image,
-    imagePreview: purchasingItem.value.image
+    seasons: purchasingItem.value.seasons || []
   }
+  purchaseImageData.value = purchasingItem.value.image || null
+  purchaseImagePreview.value = purchasingItem.value.image || null
   showPurchaseForm.value = true
   showMatchResult.value = false
 }
@@ -716,15 +660,21 @@ const cancelPurchase = () => {
     category: '',
     quantity: 1,
     color: '',
-    seasons: [],
-    image: null,
-    imagePreview: null
+    seasons: []
   }
+  purchaseImagePreview.value = null
+  purchaseImageData.value = null
 }
 
 // 确认购买
 const confirmPurchase = async () => {
   try {
+    if (!purchaseForm.value.name || !purchaseForm.value.category || 
+        !purchaseForm.value.color || purchaseForm.value.seasons.length === 0) {
+      alert('请填写完整的衣物信息')
+      return
+    }
+    
     // 创建衣物数据
     const clothesData = {
       name: purchaseForm.value.name,
@@ -732,7 +682,7 @@ const confirmPurchase = async () => {
       color: purchaseForm.value.color,
       seasons: purchaseForm.value.seasons,
       quantity: purchaseForm.value.quantity,
-      image: purchaseForm.value.image,
+      image: purchaseImageData.value || null,
       createdAt: new Date()
     }
     
