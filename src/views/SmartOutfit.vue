@@ -222,9 +222,14 @@
             <div class="flex gap-2">
               <button
                 @click="saveToOutfits(outfit, index)"
-                class="flex-1 px-4 py-2 bg-purple-600 text-white rounded-lg text-sm font-medium hover:bg-purple-700 transition-colors"
+                :disabled="isOutfitAlreadySaved(outfit)"
+                class="flex-1 px-4 py-2 rounded-lg text-sm font-medium transition-colors"
+                :class="isOutfitAlreadySaved(outfit) 
+                  ? 'bg-gray-300 text-gray-500 cursor-not-allowed' 
+                  : 'bg-purple-600 text-white hover:bg-purple-700'"
               >
-                💾 收藏到穿搭库
+                <span v-if="isOutfitAlreadySaved(outfit)">✅ 已收藏</span>
+                <span v-else>💾 收藏到穿搭库</span>
               </button>
               <button
                 @click="openVirtualTryOn(outfit)"
@@ -285,6 +290,7 @@ import {
 const router = useRouter()
 
 const clothes = ref([])
+const existingOutfits = ref([])
 const seasons = ['春季', '夏季', '秋季', '冬季']
 const selectedSeason = ref('春季')
 const selectedWeather = ref('晴朗')
@@ -317,9 +323,18 @@ const sortedRecommendations = computed(() => {
 const loadClothes = async () => {
   try {
     clothes.value = await clothesService.getAll()
+    existingOutfits.value = await outfitsService.getAll()
   } catch (error) {
-    console.error('加载衣物失败:', error)
+    console.error('加载数据失败:', error)
   }
+}
+
+const isOutfitAlreadySaved = (outfit) => {
+  const outfitItemIds = outfit.items.map(item => item.id).sort().join(',')
+  return existingOutfits.value.some(saved => {
+    const savedIds = saved.clothesIds.slice().sort().join(',')
+    return savedIds === outfitItemIds
+  })
 }
 
 const generateRecommendations = () => {
@@ -339,6 +354,11 @@ const generateRecommendations = () => {
 }
 
 const saveToOutfits = async (outfit, index) => {
+  if (isOutfitAlreadySaved(outfit)) {
+    alert('该穿搭方案已存在于穿搭库中')
+    return
+  }
+  
   try {
     const outfitData = {
       name: `智能推荐-${selectedSeason.value}${selectedWeather.value}-方案${index + 1}`,
@@ -351,6 +371,7 @@ const saveToOutfits = async (outfit, index) => {
       score: outfit.score
     }
     await outfitsService.add(outfitData)
+    existingOutfits.value = await outfitsService.getAll()
     showSaveSuccess.value = true
     setTimeout(() => {
       showSaveSuccess.value = false

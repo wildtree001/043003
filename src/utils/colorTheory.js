@@ -163,35 +163,60 @@ function getColorCompatibilityScore(color1, color2) {
 function generateOutfits(clothesList, season, weather, count = 3) {
   const config = SEASON_WEATHER_MAP[season]?.[weather]
   if (!config || clothesList.length === 0) return []
+  
   const categories = config.categories
-  const weights = config.weights
   const groupedByCategory = {}
   categories.forEach(cat => {
     groupedByCategory[cat] = clothesList.filter(item => item.category === cat)
   })
+  
+  const clothesCount = clothesList.length
+  const shirts = groupedByCategory['衣服'] || []
+  const pants = groupedByCategory['裤子'] || []
+  const shoes = groupedByCategory['鞋子'] || []
+  
+  if (shirts.length === 0 && pants.length === 0 && shoes.length === 0) {
+    return []
+  }
+  
+  if (clothesCount < 2) {
+    return []
+  }
+  
+  const outfitSets = new Set()
   const outfits = []
-  for (let i = 0; i < count; i++) {
-    const outfit = tryGenerateOutfit(groupedByCategory, weights, i, count)
-    if (outfit && outfit.length > 0) {
-      outfits.push({
-        id: Date.now() + i,
-        items: outfit,
-        score: {
-          complementary: calculateColorScore(outfit, 'complementary'),
-          analogous: calculateColorScore(outfit, 'analogous')
-        },
-        season,
-        weather,
-        isSmartRecommendation: true
-      })
+  const maxAttempts = 50
+  
+  for (let attempt = 0; attempt < maxAttempts && outfits.length < count; attempt++) {
+    const outfit = tryGenerateOutfitV2(groupedByCategory, attempt)
+    
+    if (outfit && outfit.length >= 2) {
+      const outfitKey = outfit.map(item => item.id).sort().join(',')
+      
+      if (!outfitSets.has(outfitKey)) {
+        outfitSets.add(outfitKey)
+        outfits.push({
+          id: Date.now() + attempt,
+          items: outfit,
+          score: {
+            complementary: calculateColorScore(outfit, 'complementary'),
+            analogous: calculateColorScore(outfit, 'analogous')
+          },
+          season,
+          weather,
+          isSmartRecommendation: true
+        })
+      }
     }
   }
+  
   outfits.sort((a, b) => {
     const avgA = (a.score.complementary + a.score.analogous) / 2
     const avgB = (b.score.complementary + b.score.analogous) / 2
     return avgB - avgA
   })
-  return outfits.slice(0, count)
+  
+  return outfits
 }
 
 function tryGenerateOutfit(groupedByCategory, weights, attempt, totalAttempts) {
@@ -232,6 +257,56 @@ function findBestMatchingAccessory(mainItems, accessories) {
     }
   })
   return bestAccessory
+}
+
+function tryGenerateOutfitV2(groupedByCategory, attempt) {
+  const outfit = []
+  const shirts = groupedByCategory['衣服'] || []
+  const pants = groupedByCategory['裤子'] || []
+  const shoes = groupedByCategory['鞋子'] || []
+  const accessories = groupedByCategory['配饰'] || []
+  
+  const hasShirts = shirts.length > 0
+  const hasPants = pants.length > 0
+  const hasShoes = shoes.length > 0
+  
+  if (hasShirts) {
+    outfit.push(shirts[attempt % shirts.length])
+  }
+  if (hasPants) {
+    outfit.push(pants[attempt % pants.length])
+  }
+  if (hasShoes) {
+    outfit.push(shoes[attempt % shoes.length])
+  }
+  
+  if (outfit.length < 2) {
+    if (shirts.length > 1 && outfit.length === 1) {
+      const secondIndex = (attempt + 1) % shirts.length
+      if (secondIndex !== (attempt % shirts.length)) {
+        outfit.push(shirts[secondIndex])
+      }
+    } else if (pants.length > 1 && outfit.length === 1) {
+      const secondIndex = (attempt + 1) % pants.length
+      if (secondIndex !== (attempt % pants.length)) {
+        outfit.push(pants[secondIndex])
+      }
+    } else if (shoes.length > 1 && outfit.length === 1) {
+      const secondIndex = (attempt + 1) % shoes.length
+      if (secondIndex !== (attempt % shoes.length)) {
+        outfit.push(shoes[secondIndex])
+      }
+    }
+  }
+  
+  if (outfit.length >= 2 && accessories.length > 0) {
+    const bestAccessory = findBestMatchingAccessory(outfit, accessories)
+    if (bestAccessory) {
+      outfit.push(bestAccessory)
+    }
+  }
+  
+  return outfit
 }
 
 function getColorHex(colorName) {
