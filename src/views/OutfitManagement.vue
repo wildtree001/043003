@@ -1,11 +1,8 @@
 <template>
   <div class="min-h-screen bg-gray-50 flex">
-    <!-- 侧边栏分类 -->
+    <!-- 侧边栏分类 - 固定显示在左侧 -->
     <div 
-      class="fixed left-0 top-0 h-full w-64 bg-white shadow-lg transform transition-transform duration-300 z-40"
-      :class="{ '-translate-x-full': !sidebarOpen }"
-      @dragover.prevent
-      @drop="handleSidebarDrop"
+      class="w-64 bg-white shadow-lg flex-shrink-0 flex flex-col h-screen sticky top-0 z-10"
     >
       <div class="p-4 border-b border-gray-100">
         <h2 class="text-lg font-semibold text-gray-800">穿搭分类</h2>
@@ -13,18 +10,40 @@
       </div>
       
       <!-- 分类列表 -->
-      <div class="p-4 space-y-2 overflow-y-auto h-[calc(100%-120px)]">
+      <div class="p-4 space-y-2 overflow-y-auto flex-1">
+        <!-- 全部 - 特殊处理 -->
+        <button
+          @click="selectedCategory = '全部'"
+          class="w-full flex items-center justify-between p-3 rounded-lg transition-colors"
+          :class="[
+            selectedCategory === '全部' 
+              ? 'bg-gray-100 text-gray-800 border-2 border-gray-400' 
+              : 'bg-gray-50 text-gray-600 hover:bg-gray-100 border-2 border-transparent'
+          ]"
+        >
+          <div class="flex items-center space-x-2">
+            <span class="text-lg">📋</span>
+            <span class="font-medium">全部</span>
+          </div>
+          <span class="text-sm bg-white px-2 py-0.5 rounded-full shadow-sm">
+            {{ outfits.length }}
+          </span>
+        </button>
+
         <button
           v-for="category in categories"
           :key="category"
           @click="selectedCategory = category"
-          @dragover.prevent
-          @drop.prevent="handleCategoryDrop($event, category)"
-          class="w-full flex items-center justify-between p-3 rounded-lg transition-colors"
+          @dragover="handleCategoryDragOver($event, category)"
+          @dragleave="handleCategoryDragLeave"
+          @drop="handleCategoryDrop($event, category)"
+          class="w-full flex items-center justify-between p-3 rounded-lg transition-all duration-200"
           :class="[
             selectedCategory === category 
               ? 'bg-blue-50 text-blue-700 border-2 border-blue-400' 
-              : 'bg-gray-50 text-gray-700 hover:bg-gray-100 border-2 border-transparent'
+              : dragOverCategory === category
+                ? 'bg-green-50 text-green-700 border-2 border-green-400 scale-105'
+                : 'bg-gray-50 text-gray-700 hover:bg-gray-100 border-2 border-transparent'
           ]"
         >
           <div class="flex items-center space-x-2">
@@ -39,13 +58,16 @@
         <!-- 未分类 -->
         <button
           @click="selectedCategory = '未分类'"
-          @dragover.prevent
-          @drop.prevent="handleCategoryDrop($event, '未分类')"
-          class="w-full flex items-center justify-between p-3 rounded-lg transition-colors"
+          @dragover="handleCategoryDragOver($event, '未分类')"
+          @dragleave="handleCategoryDragLeave"
+          @drop="handleCategoryDrop($event, '未分类')"
+          class="w-full flex items-center justify-between p-3 rounded-lg transition-all duration-200"
           :class="[
             selectedCategory === '未分类' 
               ? 'bg-gray-100 text-gray-800 border-2 border-gray-400' 
-              : 'bg-gray-50 text-gray-600 hover:bg-gray-100 border-2 border-transparent'
+              : dragOverCategory === '未分类'
+                ? 'bg-green-50 text-green-700 border-2 border-green-400 scale-105'
+                : 'bg-gray-50 text-gray-600 hover:bg-gray-100 border-2 border-transparent'
           ]"
         >
           <div class="flex items-center space-x-2">
@@ -57,41 +79,15 @@
           </span>
         </button>
       </div>
-
-      <!-- 关闭按钮 -->
-      <button 
-        @click="sidebarOpen = false"
-        class="absolute top-4 right-4 p-2 rounded-full hover:bg-gray-100"
-      >
-        <svg class="w-5 h-5 text-gray-500" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12" />
-        </svg>
-      </button>
     </div>
-
-    <!-- 遮罩层 -->
-    <div 
-      v-if="sidebarOpen"
-      class="fixed inset-0 bg-black bg-opacity-30 z-30"
-      @click="sidebarOpen = false"
-    ></div>
 
     <!-- 主内容区域 -->
     <div class="flex-1 flex flex-col min-w-0">
       <!-- 头部 -->
       <header class="bg-white shadow-sm sticky top-0 z-20">
-        <div class="max-w-6xl mx-auto px-4 py-4">
+        <div class="max-w-5xl mx-auto px-4 py-4">
           <div class="flex items-center justify-between">
             <div class="flex items-center space-x-3">
-              <button 
-                @click="sidebarOpen = !sidebarOpen"
-                class="p-2 rounded-lg hover:bg-gray-100"
-              >
-                <svg class="w-5 h-5 text-gray-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                  <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6h16M4 12h16M4 18h16" />
-                </svg>
-              </button>
-              
               <router-link to="/" class="flex items-center text-gray-600 hover:text-gray-800">
                 <svg class="w-5 h-5 mr-2" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                   <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 19l-7-7 7-7" />
@@ -145,13 +141,13 @@
       </header>
 
       <!-- 主内容：瀑布流布局 -->
-      <main class="flex-1 max-w-6xl mx-auto w-full px-4 py-6">
+      <main class="flex-1 max-w-5xl mx-auto w-full px-4 py-6">
         <!-- 拖拽提示 -->
         <div class="mb-4 p-3 bg-blue-50 rounded-lg text-sm text-blue-700 flex items-center space-x-2">
           <svg class="w-5 h-5 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
           </svg>
-          <span>提示：长按穿搭卡片可拖拽排序，拖拽到左侧分类栏可归档</span>
+          <span>提示：拖拽穿搭卡片可交换位置，拖拽到左侧分类可归档</span>
         </div>
 
         <!-- 空状态 -->
@@ -173,113 +169,98 @@
           </button>
         </div>
 
-        <!-- 瀑布流容器 -->
+        <!-- 瀑布流网格 -->
         <div 
           v-else
-          class="relative"
-          @scroll="handleScroll"
-          ref="scrollContainer"
+          class="grid gap-4"
+          :class="{
+            'grid-cols-1': columnCount === 1,
+            'grid-cols-1 sm:grid-cols-2': columnCount === 2,
+            'grid-cols-1 sm:grid-cols-2 lg:grid-cols-3': columnCount === 3
+          }"
         >
-          <!-- 瀑布流网格 -->
-          <div 
-            class="grid gap-4"
-            :class="{
-              'grid-cols-1': columnCount === 1,
-              'grid-cols-1 sm:grid-cols-2': columnCount === 2,
-              'grid-cols-1 sm:grid-cols-2 lg:grid-cols-3': columnCount === 3
-            }"
-          >
-            <template v-for="(outfit, index) in displayedOutfits" :key="outfit.id">
-              <!-- 穿搭卡片 -->
-              <div
-                class="bg-white rounded-xl shadow-sm hover:shadow-lg transition-all duration-200 overflow-hidden cursor-grab"
-                :class="{
-                  'opacity-50 scale-105 shadow-xl z-50 cursor-grabbing': dragItemId === outfit.id,
-                  'ring-2 ring-blue-400': dragOverItemId === outfit.id
-                }"
-                :draggable="!isDragging"
-                @dragstart="handleDragStart($event, outfit, index)"
-                @dragend="handleDragEnd"
-                @dragover.prevent="handleDragOver($event, outfit.id)"
-                @dragleave="handleDragLeave"
-                @drop.prevent="handleDrop($event, outfit, index)"
-              >
-                <!-- 拖拽指示器 -->
+          <template v-for="(outfit, index) in displayedOutfits" :key="outfit.id">
+            <!-- 穿搭卡片 -->
+            <div
+              class="bg-white rounded-xl shadow-sm hover:shadow-lg transition-all duration-200 overflow-hidden"
+              :class="{
+                'opacity-60 scale-105 shadow-2xl z-50': dragItemId === outfit.id,
+                'ring-2 ring-blue-400': dragOverItemId === outfit.id
+              }"
+              draggable="true"
+              @dragstart="handleDragStart($event, outfit, index)"
+              @dragend="handleDragEnd"
+              @dragover="handleDragOver($event, outfit.id)"
+              @dragleave="handleDragLeave"
+              @drop="handleDrop($event, outfit, index)"
+            >
+              <!-- 图片网格（动态高度） -->
+              <div class="relative">
                 <div 
-                  v-if="dragItemId === outfit.id"
-                  class="absolute top-2 right-2 bg-blue-500 text-white text-xs px-2 py-1 rounded-full z-10"
+                  class="grid gap-1 p-2 bg-gray-50"
+                  :class="getGridClass(outfit.clothesIds?.length || 0)"
                 >
-                  拖拽中...
-                </div>
-
-                <!-- 图片网格（动态高度） -->
-                <div class="relative">
-                  <div 
-                    class="grid gap-1 p-2 bg-gray-50"
-                    :class="getGridClass(outfit.clothesIds?.length || 0)"
-                  >
-                    <template v-for="clothesId in outfit.clothesIds" :key="clothesId">
-                      <div class="relative bg-gray-200 rounded-lg overflow-hidden aspect-square">
-                        <img 
-                          v-if="getClothesById(clothesId)?.image"
-                          :src="getClothesById(clothesId).image"
-                          :alt="getClothesById(clothesId)?.name || '衣物'"
-                          class="w-full h-full object-cover transition-transform duration-300 hover:scale-110"
-                          loading="lazy"
-                        >
-                        <div v-else class="w-full h-full flex items-center justify-center text-gray-400">
-                          <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z" />
-                          </svg>
-                        </div>
+                  <template v-for="clothesId in outfit.clothesIds" :key="clothesId">
+                    <div class="relative bg-gray-200 rounded-lg overflow-hidden aspect-square">
+                      <img 
+                        v-if="getClothesById(clothesId)?.image"
+                        :src="getClothesById(clothesId).image"
+                        :alt="getClothesById(clothesId)?.name || '衣物'"
+                        class="w-full h-full object-cover transition-transform duration-300 hover:scale-110"
+                        loading="lazy"
+                      >
+                      <div v-else class="w-full h-full flex items-center justify-center text-gray-400">
+                        <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z" />
+                        </svg>
                       </div>
-                    </template>
-                  </div>
-                  
-                  <!-- 分类标签 -->
-                  <div v-if="outfit.category && outfit.category !== '未分类'" class="absolute top-4 left-4">
-                    <span class="text-xs bg-white/90 backdrop-blur text-gray-700 px-2 py-1 rounded-full shadow-sm">
-                      {{ outfit.category }}
-                    </span>
-                  </div>
-                </div>
-
-                <!-- 信息区域 -->
-                <div class="p-4">
-                  <div class="flex items-start justify-between mb-2">
-                    <h3 class="font-semibold text-gray-800 truncate flex-1 mr-2">
-                      {{ outfit.name }}
-                    </h3>
-                    <div class="flex items-center space-x-1 flex-shrink-0">
-                      <button 
-                        @click="editOutfit(outfit)"
-                        class="p-1.5 rounded-lg hover:bg-gray-100 text-gray-500 hover:text-blue-600 transition-colors"
-                        title="编辑"
-                      >
-                        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z" />
-                        </svg>
-                      </button>
-                      <button 
-                        @click="deleteOutfit(outfit.id)"
-                        class="p-1.5 rounded-lg hover:bg-gray-100 text-gray-500 hover:text-red-600 transition-colors"
-                        title="删除"
-                      >
-                        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
-                        </svg>
-                      </button>
                     </div>
-                  </div>
-                  
-                  <div class="flex items-center justify-between text-xs text-gray-500">
-                    <span>{{ outfit.clothesIds?.length || 0 }} 件衣物</span>
-                    <span>{{ formatDate(outfit.createdAt) }}</span>
-                  </div>
+                  </template>
+                </div>
+                
+                <!-- 分类标签 -->
+                <div v-if="outfit.category && outfit.category !== '未分类'" class="absolute top-4 left-4">
+                  <span class="text-xs bg-white/90 backdrop-blur text-gray-700 px-2 py-1 rounded-full shadow-sm">
+                    {{ outfit.category }}
+                  </span>
                 </div>
               </div>
-            </template>
-          </div>
+
+              <!-- 信息区域 -->
+              <div class="p-4">
+                <div class="flex items-start justify-between mb-2">
+                  <h3 class="font-semibold text-gray-800 truncate flex-1 mr-2">
+                    {{ outfit.name }}
+                  </h3>
+                  <div class="flex items-center space-x-1 flex-shrink-0">
+                    <button 
+                      @click="editOutfit(outfit)"
+                      class="p-1.5 rounded-lg hover:bg-gray-100 text-gray-500 hover:text-blue-600 transition-colors"
+                      title="编辑"
+                    >
+                      <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z" />
+                      </svg>
+                    </button>
+                    <button 
+                      @click="deleteOutfit(outfit.id)"
+                      class="p-1.5 rounded-lg hover:bg-gray-100 text-gray-500 hover:text-red-600 transition-colors"
+                      title="删除"
+                    >
+                      <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
+                      </svg>
+                    </button>
+                  </div>
+                </div>
+                
+                <div class="flex items-center justify-between text-xs text-gray-500">
+                  <span>{{ outfit.clothesIds?.length || 0 }} 件衣物</span>
+                  <span>{{ formatDate(outfit.createdAt) }}</span>
+                </div>
+              </div>
+            </div>
+          </template>
         </div>
 
         <!-- 加载更多指示器 -->
@@ -291,6 +272,16 @@
             </svg>
             <span class="text-gray-500">加载更多...</span>
           </div>
+        </div>
+
+        <!-- 加载更多按钮 -->
+        <div v-if="hasMore && !isLoading" class="flex justify-center py-6">
+          <button 
+            @click="loadMore"
+            class="px-6 py-2 text-blue-600 hover:bg-blue-50 rounded-lg font-medium transition-colors"
+          >
+            加载更多
+          </button>
         </div>
 
         <!-- 没有更多数据 -->
@@ -415,16 +406,15 @@
       </div>
     </div>
 
-    <!-- 拖拽预览元素 -->
+    <!-- 归档成功提示 -->
     <div 
-      v-if="dragItem"
-      class="fixed pointer-events-none z-50 opacity-80 transform -translate-x-1/2 -translate-y-1/2"
-      :style="{ left: dragPosition.x + 'px', top: dragPosition.y + 'px' }"
+      v-if="showArchiveSuccess"
+      class="fixed bottom-8 left-1/2 transform -translate-x-1/2 bg-green-500 text-white px-6 py-3 rounded-lg shadow-lg z-50 flex items-center space-x-2"
     >
-      <div class="bg-white rounded-xl shadow-2xl p-3 w-48">
-        <p class="font-medium text-gray-800 truncate">{{ dragItem.name }}</p>
-        <p class="text-xs text-gray-500">{{ dragItem.clothesIds?.length || 0 }} 件衣物</p>
-      </div>
+      <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7" />
+      </svg>
+      <span>{{ archiveSuccessMessage }}</span>
     </div>
   </div>
 </template>
@@ -440,23 +430,24 @@ const showCreateForm = ref(false)
 const isEditing = ref(false)
 const editingId = ref(null)
 const selectedClothes = ref([])
-const sidebarOpen = ref(false)
 const selectedCategory = ref('全部')
 const columnCount = ref(2)
 
 // 分页/懒加载
-const pageSize = 9
+const pageSize = 12
 const currentPage = ref(1)
 const isLoading = ref(false)
 
 // 拖拽状态
-const isDragging = ref(false)
 const dragItemId = ref(null)
 const dragOverItemId = ref(null)
+const dragOverCategory = ref(null)
 const dragItem = ref(null)
-const dragPosition = ref({ x: 0, y: 0 })
 const dragStartIndex = ref(-1)
-const dragTargetCategory = ref(null)
+
+// 提示状态
+const showArchiveSuccess = ref(false)
+const archiveSuccessMessage = ref('')
 
 const categories = ['日常', '工作', '运动', '约会', '派对']
 
@@ -497,7 +488,6 @@ const hasMore = computed(() => {
 
 // 获取分类数量
 const getCategoryCount = (category) => {
-  if (category === '全部') return outfits.value.length
   return outfits.value.filter(item => (item.category || '未分类') === category).length
 }
 
@@ -520,14 +510,6 @@ const loadData = async () => {
     clothes.value = await clothesService.getAll()
   } catch (error) {
     console.error('加载数据失败:', error)
-  }
-}
-
-// 滚动处理（无限滚动）
-const handleScroll = (e) => {
-  const target = e.target
-  if (target.scrollHeight - target.scrollTop <= target.clientHeight + 100) {
-    loadMore()
   }
 }
 
@@ -657,46 +639,41 @@ const formatDate = (date) => {
   return new Date(date).toLocaleDateString('zh-CN')
 }
 
+// 显示成功提示
+const showSuccessMessage = (message) => {
+  archiveSuccessMessage.value = message
+  showArchiveSuccess.value = true
+  setTimeout(() => {
+    showArchiveSuccess.value = false
+  }, 2000)
+}
+
 // ===== 拖拽功能 =====
 
 // 开始拖拽
 const handleDragStart = (e, outfit, index) => {
-  isDragging.value = true
   dragItemId.value = outfit.id
   dragItem.value = outfit
   dragStartIndex.value = index
-  dragTargetCategory.value = null
   
   e.dataTransfer.effectAllowed = 'move'
   e.dataTransfer.setData('text/plain', JSON.stringify({ id: outfit.id, index }))
-  
-  document.addEventListener('mousemove', updateDragPosition)
-}
-
-// 更新拖拽位置
-const updateDragPosition = (e) => {
-  dragPosition.value = {
-    x: e.clientX,
-    y: e.clientY
-  }
 }
 
 // 拖拽结束
 const handleDragEnd = async () => {
-  isDragging.value = false
   dragItemId.value = null
   dragOverItemId.value = null
+  dragOverCategory.value = null
   dragItem.value = null
   dragStartIndex.value = -1
-  dragTargetCategory.value = null
-  
-  document.removeEventListener('mousemove', updateDragPosition)
   
   await saveOrder()
 }
 
-// 拖拽经过
+// 拖拽经过卡片
 const handleDragOver = (e, itemId) => {
+  e.preventDefault()
   if (dragItemId.value === itemId) return
   dragOverItemId.value = itemId
 }
@@ -706,19 +683,22 @@ const handleDragLeave = () => {
   dragOverItemId.value = null
 }
 
-// 放置（交换位置）
+// 放置到卡片上（交换位置）
 const handleDrop = (e, targetOutfit, targetIndex) => {
+  e.preventDefault()
+  
   if (dragItemId.value === targetOutfit.id) return
   
   const startIndex = dragStartIndex.value
-  const endIndex = targetIndex
   
-  if (startIndex === -1 || startIndex === endIndex) return
+  if (startIndex === -1 || startIndex === targetIndex) return
   
+  // 重新排序
   const newList = [...displayedOutfits.value]
   const [removed] = newList.splice(startIndex, 1)
-  newList.splice(endIndex, 0, removed)
+  newList.splice(targetIndex, 0, removed)
   
+  // 更新 order 值
   newList.forEach((item, idx) => {
     const originalIndex = outfits.value.findIndex(o => o.id === item.id)
     if (originalIndex > -1) {
@@ -727,24 +707,41 @@ const handleDrop = (e, targetOutfit, targetIndex) => {
   })
 }
 
-// 侧边栏放置（分类归档）
-const handleSidebarDrop = (e) => {
-  console.log('拖放到侧边栏')
+// 拖拽经过分类
+const handleCategoryDragOver = (e, category) => {
+  e.preventDefault()
+  e.dataTransfer.dropEffect = 'move'
+  dragOverCategory.value = category
 }
 
-// 分类放置
+// 拖拽离开分类
+const handleCategoryDragLeave = () => {
+  dragOverCategory.value = null
+}
+
+// 放置到分类上（归档）
 const handleCategoryDrop = async (e, category) => {
+  e.preventDefault()
+  
   if (!dragItem.value) return
   
   try {
     const existingItem = await outfitsService.getById(dragItem.value.id)
     if (existingItem) {
-      existingItem.category = category
-      await outfitsService.update(existingItem)
-      await loadData()
+      const oldCategory = existingItem.category || '未分类'
+      
+      if (oldCategory !== category) {
+        existingItem.category = category
+        await outfitsService.update(existingItem)
+        await loadData()
+        showSuccessMessage(`已将 "${existingItem.name}" 归档到「${category}」`)
+      }
     }
   } catch (error) {
     console.error('归档分类失败:', error)
+    alert('归档失败，请重试')
+  } finally {
+    dragOverCategory.value = null
   }
 }
 
