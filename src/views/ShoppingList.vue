@@ -83,6 +83,66 @@
       </div>
     </div>
 
+    <!-- 相似衣物详情弹窗 -->
+    <div v-if="showSimilarClothes" class="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center p-4 z-50">
+      <div class="bg-white rounded-xl p-6 w-full max-w-md max-h-[80vh] overflow-y-auto">
+        <div class="flex items-center justify-between mb-4">
+          <h2 class="text-xl font-semibold">相似衣物</h2>
+          <button 
+            @click="showSimilarClothes = false"
+            class="text-gray-500 hover:text-gray-700"
+          >
+            <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12" />
+            </svg>
+          </button>
+        </div>
+        
+        <div v-if="selectedShoppingItem" class="mb-4 p-3 bg-gray-50 rounded-lg">
+          <p class="text-sm text-gray-600">购物清单物品：</p>
+          <p class="font-medium">{{ selectedShoppingItem.name }}</p>
+          <p class="text-xs text-gray-500">{{ selectedShoppingItem.category }}</p>
+        </div>
+        
+        <div v-if="similarClothes.length === 0" class="text-center py-8 text-gray-500">
+          暂无相似衣物
+        </div>
+        
+        <div v-else class="space-y-3">
+          <div 
+            v-for="clothes in similarClothes" 
+            :key="clothes.id"
+            class="flex items-center space-x-3 p-3 bg-gray-50 rounded-lg"
+          >
+            <div class="w-16 h-16 bg-gray-200 rounded-lg overflow-hidden flex-shrink-0">
+              <img 
+                v-if="clothes.image" 
+                :src="clothes.image" 
+                :alt="clothes.name"
+                class="w-full h-full object-cover"
+              >
+              <div v-else class="w-full h-full flex items-center justify-center text-gray-400">
+                <svg class="w-8 h-8" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z" />
+                </svg>
+              </div>
+            </div>
+            <div class="flex-1 min-w-0">
+              <h4 class="font-medium text-gray-800 truncate">{{ clothes.name }}</h4>
+              <p class="text-sm text-gray-600">{{ clothes.color }} · {{ clothes.quantity ?? 1 }}件</p>
+              <p class="text-xs text-gray-500">{{ (clothes.seasons || []).join('、') || '未设置季节' }}</p>
+            </div>
+          </div>
+        </div>
+        
+        <div class="mt-4 pt-4 border-t">
+          <p class="text-sm text-gray-500 text-center">
+            💡 提示：你已经有{{ similarClothes.length }}件相似衣物，建议谨慎购买
+          </p>
+        </div>
+      </div>
+    </div>
+
     <!-- 购物清单 -->
     <main class="max-w-md mx-auto px-4 py-6">
       <div v-if="shoppingList.length === 0" class="text-center py-12">
@@ -100,16 +160,24 @@
 
       <div v-else class="space-y-3">
         <div 
-          v-for="item in shoppingList" 
+          v-for="item in shoppingListWithMatches" 
           :key="item.id"
           class="bg-white rounded-xl shadow-sm hover:shadow-md transition-shadow duration-200 p-4"
         >
           <div class="flex items-start justify-between">
             <div class="flex-1">
-              <div class="flex items-center space-x-2 mb-1">
+              <div class="flex items-center space-x-2 mb-1 flex-wrap">
                 <h3 class="font-semibold text-gray-800">{{ item.name }}</h3>
                 <span class="px-2 py-1 text-xs bg-blue-100 text-blue-800 rounded-full">
                   {{ item.category }}
+                </span>
+                <span 
+                  v-if="item.hasSimilar"
+                  class="px-2 py-1 text-xs bg-amber-100 text-amber-800 rounded-full cursor-pointer hover:bg-amber-200 transition-colors"
+                  @click="viewSimilarClothes(item)"
+                  title="点击查看相似衣物"
+                >
+                  ⚠️ 有{{ item.similarCount }}件相似衣物
                 </span>
               </div>
               <p v-if="item.note" class="text-sm text-gray-600 mb-2">{{ item.note }}</p>
@@ -152,11 +220,15 @@
 
 <script setup>
 import { ref, onMounted, computed } from 'vue'
-import { shoppingService } from '../utils/storage.js'
+import { shoppingService, clothesService } from '../utils/storage.js'
 
 // 响应式数据
 const shoppingList = ref([])
+const clothesList = ref([])
 const showAddForm = ref(false)
+const showSimilarClothes = ref(false)
+const selectedShoppingItem = ref(null)
+const similarClothes = ref([])
 const newItem = ref({
   name: '',
   category: '',
@@ -173,13 +245,85 @@ const categoryStats = computed(() => {
   return stats
 })
 
-// 加载购物清单
+// 计算属性：带有匹配信息的购物清单
+const shoppingListWithMatches = computed(() => {
+  return shoppingList.value.map(item => {
+    const matchedClothes = findSimilarClothes(item)
+    return {
+      ...item,
+      hasSimilar: matchedClothes.length > 0,
+      similarCount: matchedClothes.length,
+      similarClothes: matchedClothes
+    }
+  })
+})
+
+// 加载购物清单和衣物列表
 const loadShoppingList = async () => {
   try {
-    shoppingList.value = await shoppingService.getAll()
+    const [shopping, clothes] = await Promise.all([
+      shoppingService.getAll(),
+      clothesService.getAll()
+    ])
+    shoppingList.value = shopping
+    clothesList.value = clothes
   } catch (error) {
-    console.error('加载购物清单失败:', error)
+    console.error('加载数据失败:', error)
   }
+}
+
+// 查找相似衣物
+const findSimilarClothes = (shoppingItem) => {
+  return clothesList.value.filter(clothes => {
+    // 基础条件：类别必须匹配
+    if (clothes.category !== shoppingItem.category) {
+      return false
+    }
+    
+    // 计算名称相似度
+    const nameSimilarity = calculateTextSimilarity(
+      shoppingItem.name.toLowerCase(),
+      clothes.name.toLowerCase()
+    )
+    
+    // 如果名称相似度高，直接认为相似
+    if (nameSimilarity > 0.5) {
+      return true
+    }
+    
+    // 如果有备注，检查备注中的关键词
+    if (shoppingItem.note) {
+      const noteSimilarity = calculateTextSimilarity(
+        shoppingItem.note.toLowerCase(),
+        clothes.name.toLowerCase()
+      )
+      if (noteSimilarity > 0.5) {
+        return true
+      }
+    }
+    
+    return false
+  })
+}
+
+// 计算文本相似度（简单的字符匹配）
+const calculateTextSimilarity = (str1, str2) => {
+  if (!str1 || !str2) return 0
+  
+  const set1 = new Set(str1.split(''))
+  const set2 = new Set(str2.split(''))
+  
+  const intersection = new Set([...set1].filter(x => set2.has(x)))
+  const union = new Set([...set1, ...set2])
+  
+  return intersection.size / union.size
+}
+
+// 查看相似衣物详情
+const viewSimilarClothes = (item) => {
+  selectedShoppingItem.value = item
+  similarClothes.value = item.similarClothes || []
+  showSimilarClothes.value = true
 }
 
 // 添加物品
