@@ -341,7 +341,6 @@ const activeTags = computed(() => {
     
     switch (selectedTagType.value) {
       case 'name':
-        // 使用名称中的关键词或完整名称
         tags = [{ label: item.name, itemIndex: index }]
         break
       case 'category':
@@ -387,11 +386,22 @@ const activeTags = computed(() => {
   const radius = 120
   const total = tags.length
   
+  if (total === 0) {
+    return tags
+  }
+  
   tags.forEach((tag, index) => {
-    // 斐波那契球体分布
-    const y = 1 - (index / (total - 1)) * 2
-    const radiusAtY = Math.sqrt(1 - y * y)
-    const theta = Math.PI * (1 + Math.sqrt(5)) * index
+    // 斐波那契球体分布 - 修复除零问题
+    let y, theta
+    if (total === 1) {
+      y = 0
+      theta = 0
+    } else {
+      y = 1 - (index / (total - 1)) * 2
+      theta = Math.PI * (1 + Math.sqrt(5)) * index
+    }
+    
+    const radiusAtY = Math.sqrt(Math.max(0, 1 - y * y))
     
     tag.x = radius * radiusAtY * Math.cos(theta)
     tag.y = radius * y
@@ -444,11 +454,16 @@ const getTagStyle = (tag) => {
 
 // 获取标签字体大小
 const getTagFontSize = (tag) => {
-  const minCount = Math.min(...activeTags.value.map(t => t.count))
-  const maxCount = Math.max(...activeTags.value.map(t => t.count))
+  if (activeTags.value.length === 0) {
+    return '14px'
+  }
+  
+  const counts = activeTags.value.map(t => t.count)
+  const minCount = Math.min(...counts)
+  const maxCount = Math.max(...counts)
   const range = maxCount - minCount || 1
   
-  const normalized = (tag.count - minCount) / range
+  const normalized = range === 0 ? 0.5 : (tag.count - minCount) / range
   const minSize = 12
   const maxSize = 20
   
