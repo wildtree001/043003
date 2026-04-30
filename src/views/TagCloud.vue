@@ -142,7 +142,7 @@
         <!-- 3D球形标签云 -->
         <div 
           ref="cloudContainer"
-          class="relative w-full h-80 bg-gradient-to-br from-blue-50 to-indigo-100 rounded-2xl overflow-hidden"
+          class="relative w-full h-96 bg-gradient-to-br from-blue-50 to-indigo-100 rounded-2xl overflow-hidden border-2 border-blue-200"
           @mousedown="onMouseDown"
           @mousemove="onMouseMove"
           @mouseup="onMouseUp"
@@ -153,49 +153,49 @@
         >
           <!-- 球体背景效果 -->
           <div class="absolute inset-0 flex items-center justify-center">
-            <div class="w-64 h-64 rounded-full bg-gradient-to-br from-blue-200/30 to-indigo-200/30 blur-xl"></div>
+            <div class="w-72 h-72 rounded-full bg-gradient-to-br from-blue-200/40 to-indigo-200/40 shadow-inner"></div>
           </div>
 
           <!-- 标签 -->
           <div
             v-for="tag in activeTags"
             :key="tag.id"
-            class="absolute cursor-pointer select-none transition-opacity duration-300"
+            class="absolute cursor-pointer select-none transition-all duration-200"
             :style="getTagStyle(tag)"
             @click="onTagClick(tag)"
           >
             <span 
-              class="inline-block px-2 py-1 rounded-lg font-medium shadow-sm whitespace-nowrap"
+              class="inline-block px-3 py-1.5 rounded-lg font-bold shadow-md whitespace-nowrap border border-white/50"
               :class="getTagColorClass(tag)"
               :style="{ fontSize: getTagFontSize(tag) }"
             >
               {{ tag.label }}
-              <span class="ml-1 text-xs opacity-80">({{ tag.count }})</span>
+              <span class="ml-1 text-xs font-normal opacity-80">({{ tag.count }})</span>
             </span>
           </div>
         </div>
 
         <!-- 操作提示 -->
         <p class="text-center text-sm text-gray-500 mt-3">
-          拖动旋转球体 · 点击标签查看详情
+          🖱️ 拖动旋转球体 · 👆 点击标签查看详情
         </p>
       </div>
 
       <!-- 选中标签详情 -->
-      <div v-if="selectedTag" class="mt-6 bg-white rounded-xl shadow-sm p-4">
+      <div v-if="selectedTag" class="mt-6 bg-white rounded-xl shadow-sm p-4 border border-blue-100">
         <div class="flex items-center justify-between mb-3">
           <h3 class="text-lg font-semibold text-gray-800 flex items-center">
             <span 
-              class="px-3 py-1 rounded-lg mr-2"
+              class="px-3 py-1.5 rounded-lg mr-2 font-bold shadow-sm"
               :class="getTagColorClass(selectedTag)"
             >
               {{ selectedTag.label }}
             </span>
-            <span class="text-gray-600">共 {{ selectedTag.count }} 件</span>
+            <span class="text-gray-600">共 <span class="font-bold text-blue-600">{{ selectedTag.count }}</span> 件</span>
           </h3>
           <button 
             @click="selectedTag = null"
-            class="text-gray-400 hover:text-gray-600"
+            class="text-gray-400 hover:text-gray-600 p-1"
           >
             <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
               <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12" />
@@ -207,9 +207,9 @@
           <div 
             v-for="item in selectedTagItems"
             :key="item.id"
-            class="flex items-center space-x-3 p-3 bg-gray-50 rounded-lg"
+            class="flex items-center space-x-3 p-3 bg-gradient-to-r from-gray-50 to-blue-50 rounded-lg border border-blue-100"
           >
-            <div class="w-12 h-12 bg-gray-100 rounded-lg overflow-hidden flex-shrink-0">
+            <div class="w-14 h-14 bg-gray-100 rounded-lg overflow-hidden flex-shrink-0 border border-gray-200">
               <img 
                 v-if="item.image" 
                 :src="item.image" 
@@ -217,30 +217,38 @@
                 class="w-full h-full object-cover"
               >
               <div v-else class="w-full h-full flex items-center justify-center text-gray-400">
-                <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <svg class="w-7 h-7" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                   <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z" />
                 </svg>
               </div>
             </div>
             <div class="flex-1 min-w-0">
-              <h4 class="font-medium text-gray-800 truncate">{{ item.name }}</h4>
+              <h4 class="font-semibold text-gray-800 truncate">{{ item.name }}</h4>
               <p class="text-xs text-gray-500">{{ item.category }} · {{ item.color }}</p>
+              <p v-if="item.seasons && item.seasons.length > 0" class="text-xs text-blue-600">
+                {{ item.seasons.join('、') }}
+              </p>
             </div>
           </div>
         </div>
       </div>
 
       <!-- 统计信息 -->
-      <div v-if="clothes.length > 0" class="mt-6 bg-white rounded-xl shadow-sm p-4">
-        <h3 class="font-semibold text-gray-800 mb-3">统计概览</h3>
+      <div v-if="clothes.length > 0" class="mt-6 bg-white rounded-xl shadow-sm p-4 border border-blue-100">
+        <h3 class="font-semibold text-gray-800 mb-3 flex items-center">
+          <svg class="w-5 h-5 mr-2 text-blue-500" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z" />
+          </svg>
+          统计概览
+        </h3>
         <div class="grid grid-cols-2 gap-4 text-sm">
-          <div>
+          <div class="bg-gradient-to-r from-blue-50 to-blue-100 p-3 rounded-lg">
             <p class="text-gray-600">衣物总数</p>
-            <p class="text-xl font-semibold text-gray-800">{{ clothes.length }}</p>
+            <p class="text-2xl font-bold text-blue-700">{{ clothes.length }}</p>
           </div>
-          <div>
+          <div class="bg-gradient-to-r from-green-50 to-green-100 p-3 rounded-lg">
             <p class="text-gray-600">标签数量</p>
-            <p class="text-xl font-semibold text-blue-600">{{ activeTags.length }}</p>
+            <p class="text-2xl font-bold text-green-700">{{ activeTags.length }}</p>
           </div>
         </div>
       </div>
@@ -257,26 +265,30 @@ const cloudContainer = ref(null)
 const clothes = ref([])
 
 // 筛选状态
-const selectedTagType = ref('name')
+const selectedTagType = ref('category')
 const selectedColors = ref([])
 const selectedCategories = ref([])
 const selectedSeasons = ref([])
 const selectedTag = ref(null)
 
 // 3D旋转状态
-const rotationX = ref(0)
+const rotationX = ref(15)
 const rotationY = ref(0)
 const isDragging = ref(false)
 const lastMouseX = ref(0)
 const lastMouseY = ref(0)
 const autoRotateInterval = ref(null)
 
+// 容器尺寸
+const containerWidth = ref(400)
+const containerHeight = ref(384)
+
 // 标签类型选项
 const tagTypes = [
-  { label: '名称', value: 'name' },
   { label: '类别', value: 'category' },
   { label: '颜色', value: 'color' },
-  { label: '季节', value: 'season' }
+  { label: '季节', value: 'season' },
+  { label: '名称', value: 'name' }
 ]
 
 // 筛选选项
@@ -344,7 +356,9 @@ const activeTags = computed(() => {
         tags = [{ label: item.name, itemIndex: index }]
         break
       case 'category':
-        tags = [{ label: item.category, itemIndex: index }]
+        if (item.category) {
+          tags = [{ label: item.category, itemIndex: index }]
+        }
         break
       case 'color':
         if (item.color) {
@@ -383,7 +397,7 @@ const activeTags = computed(() => {
   const tags = Array.from(tagMap.values())
   
   // 计算球体位置
-  const radius = 120
+  const radius = 140
   const total = tags.length
   
   if (total === 0) {
@@ -391,14 +405,17 @@ const activeTags = computed(() => {
   }
   
   tags.forEach((tag, index) => {
-    // 斐波那契球体分布 - 修复除零问题
     let y, theta
+    
     if (total === 1) {
       y = 0
       theta = 0
     } else {
+      // 使用更均匀的分布
       y = 1 - (index / (total - 1)) * 2
-      theta = Math.PI * (1 + Math.sqrt(5)) * index
+      theta = (index * 2 * Math.PI) / Math.min(total, 8)
+      // 每一层稍微旋转一点，形成螺旋
+      theta += (y * 0.5)
     }
     
     const radiusAtY = Math.sqrt(Math.max(0, 1 - y * y))
@@ -417,7 +434,7 @@ const selectedTagItems = computed(() => {
   return selectedTag.value.itemIndices.map(i => filteredClothes.value[i]).filter(Boolean)
 })
 
-// 获取标签样式
+// 获取标签样式 - 更清晰的计算
 const getTagStyle = (tag) => {
   const radX = rotationX.value * Math.PI / 180
   const radY = rotationY.value * Math.PI / 180
@@ -430,55 +447,63 @@ const getTagStyle = (tag) => {
   let y = tag.y * Math.cos(radX) - z * Math.sin(radX)
   z = tag.y * Math.sin(radX) + z * Math.cos(radX)
   
-  // 透视投影
-  const perspective = 400
-  const scale = perspective / (perspective + z)
-  const opacity = Math.max(0.3, Math.min(1, scale))
-  const zIndex = Math.round((z + 200) * 10)
+  // 透视投影 - 使用更小的透视值，让标签更大更清晰
+  const perspective = 600
+  const scale = Math.max(0.6, perspective / (perspective + z))
+  
+  // 调整不透明度：前面的标签更清晰，后面的更透明
+  const opacity = z > -50 ? 1 : Math.max(0.2, (z + 200) / 300)
+  
+  // 调整 z-index：前面的标签在上面
+  const zIndex = Math.round(z + 500)
   
   // 容器中心
-  const containerWidth = 320
-  const containerHeight = 320
-  const centerX = containerWidth / 2
-  const centerY = containerHeight / 2
+  const centerX = containerWidth.value / 2
+  const centerY = containerHeight.value / 2
+  
+  // 计算最终位置
+  const finalX = centerX + x * scale
+  const finalY = centerY + y * scale
   
   return {
-    left: `${centerX + x * scale}px`,
-    top: `${centerY + y * scale}px`,
+    left: `${finalX}px`,
+    top: `${finalY}px`,
     transform: `translate(-50%, -50%) scale(${scale})`,
     opacity: opacity,
     zIndex: zIndex,
-    pointerEvents: opacity > 0.5 ? 'auto' : 'none'
+    pointerEvents: opacity > 0.4 ? 'auto' : 'none'
   }
 }
 
-// 获取标签字体大小
+// 获取标签字体大小 - 更明显的大小差异
 const getTagFontSize = (tag) => {
   if (activeTags.value.length === 0) {
-    return '14px'
+    return '16px'
   }
   
   const counts = activeTags.value.map(t => t.count)
   const minCount = Math.min(...counts)
   const maxCount = Math.max(...counts)
-  const range = maxCount - minCount || 1
+  const range = maxCount - minCount
   
   const normalized = range === 0 ? 0.5 : (tag.count - minCount) / range
-  const minSize = 12
-  const maxSize = 20
+  
+  // 更大的字体范围：14px - 22px
+  const minSize = 14
+  const maxSize = 22
   
   return `${minSize + normalized * (maxSize - minSize)}px`
 }
 
-// 获取标签颜色类
+// 获取标签颜色类 - 更鲜明的颜色
 const getTagColorClass = (tag) => {
   const colors = {
-    name: 'bg-blue-100 text-blue-800',
-    category: 'bg-green-100 text-green-800',
-    color: 'bg-purple-100 text-purple-800',
-    season: 'bg-orange-100 text-orange-800'
+    name: 'bg-gradient-to-r from-blue-400 to-blue-600 text-white',
+    category: 'bg-gradient-to-r from-green-400 to-green-600 text-white',
+    color: 'bg-gradient-to-r from-purple-400 to-purple-600 text-white',
+    season: 'bg-gradient-to-r from-orange-400 to-orange-600 text-white'
   }
-  return colors[tag.type] || colors.name
+  return colors[tag.type] || colors.category
 }
 
 // 切换筛选
@@ -532,7 +557,7 @@ const onMouseMove = (e) => {
   rotationX.value -= deltaY * 0.5
   
   // 限制X轴旋转角度
-  rotationX.value = Math.max(-60, Math.min(60, rotationX.value))
+  rotationX.value = Math.max(-45, Math.min(45, rotationX.value))
   
   lastMouseX.value = e.clientX
   lastMouseY.value = e.clientY
@@ -561,20 +586,20 @@ const onTouchMove = (e) => {
   rotationY.value += deltaX * 0.5
   rotationX.value -= deltaY * 0.5
   
-  rotationX.value = Math.max(-60, Math.min(60, rotationX.value))
+  rotationX.value = Math.max(-45, Math.min(45, rotationX.value))
   
   lastMouseX.value = e.touches[0].clientX
   lastMouseY.value = e.touches[0].clientY
 }
 
-// 自动旋转
+// 自动旋转 - 更慢更平滑
 const startAutoRotate = () => {
   if (autoRotateInterval.value) return
   autoRotateInterval.value = setInterval(() => {
     if (!isDragging.value) {
-      rotationY.value += 0.3
+      rotationY.value += 0.2
     }
-  }, 30)
+  }, 50)
 }
 
 const stopAutoRotate = () => {
