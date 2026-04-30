@@ -124,7 +124,15 @@
           class="bg-white rounded-xl shadow-sm hover:shadow-md transition-shadow duration-200 p-4"
         >
           <div class="flex items-center justify-between mb-3">
-            <h3 class="text-lg font-semibold text-gray-800">{{ outfit.name }}</h3>
+            <div class="flex items-center gap-2">
+              <h3 class="text-lg font-semibold text-gray-800">{{ outfit.name }}</h3>
+              <span 
+                v-if="outfit.isSmartRecommendation"
+                class="px-2 py-0.5 bg-gradient-to-r from-purple-500 to-pink-500 text-white text-xs rounded-full"
+              >
+                🤖 智能推荐
+              </span>
+            </div>
             <button 
               @click="deleteOutfit(outfit.id)"
               class="text-red-500 hover:text-red-700 text-sm"
